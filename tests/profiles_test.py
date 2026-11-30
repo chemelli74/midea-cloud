@@ -123,3 +123,21 @@ async def test_air_sensor_default_profile(
     sensors = {field.key: field for field in device.profile.sensors}
     assert device.sensor_value(sensors["indoor_temperature"]) == 21.5
     assert device.sensor_value(sensors["co2_value"]) == 600
+
+
+@pytest.mark.parametrize("sn8", ["22040055", "22040053"])
+def test_air_conditioner_shared_model_exceptions(sn8: str) -> None:
+    """Test models listed together share their exceptions."""
+    profile = get_profile(replace(APPLIANCE, sn8=sn8))
+
+    assert profile is not None
+    assert profile.fans == ()
+    assert profile.climates[0].fan_modes is not None
+    assert list(profile.climates[0].fan_modes) == [
+        "auto",
+        "low",
+        "medium_low",
+        "medium",
+        "high",
+        "max",
+    ]
