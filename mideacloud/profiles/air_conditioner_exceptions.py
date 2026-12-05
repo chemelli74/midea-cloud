@@ -1233,32 +1233,28 @@ AC_EXCEPTIONS: dict[str, ProfileExceptions] = {
                     key="remove_peculiar_smell",
                     device_class="switch",
                     rationale=(0, 1),
-                    condition=NotCondition(
-                        attributes=("remove_peculiar_smell", "air_exhaust")
-                    ),
+                    condition=NotCondition(attributes=("air_exhaust",)),
                 ),
                 SwitchField(
                     key="air_exhaust",
                     device_class="switch",
                     rationale=(0, 1),
-                    condition=NotCondition(
-                        attributes=("remove_peculiar_smell", "air_exhaust")
-                    ),
+                    condition=NotCondition(attributes=("remove_peculiar_smell",)),
                 ),
                 SwitchField(
                     key="down_wind_left_switch",
                     device_class="switch",
                     rationale=(1, 0),
-                    condition=NotCondition(
-                        attributes=("down_wind_left_switch", "down_wind_right_switch")
+                    condition=EqualCondition(
+                        attribute="down_wind_right_switch", value=1
                     ),
                 ),
                 SwitchField(
                     key="down_wind_right_switch",
                     device_class="switch",
                     rationale=(1, 0),
-                    condition=NotCondition(
-                        attributes=("down_wind_left_switch", "down_wind_right_switch")
+                    condition=EqualCondition(
+                        attribute="down_wind_left_switch", value=1
                     ),
                 ),
             ),

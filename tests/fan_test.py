@@ -23,6 +23,7 @@ FAN = FanField(
     directions={"forward": {"direction": "1"}, "reverse": {"direction": "0"}},
 )
 BARE = FanField(key="bare")
+SPEED_ONLY = FanField(key="speed", speeds=SpeedRange(attribute="gear", low=1, high=4))
 
 
 @pytest.mark.parametrize(
@@ -95,6 +96,16 @@ async def test_fan_state(mocked: MockedCloud, meiju: MeijuCloud) -> None:
     assert device.fan_direction(FAN) == "reverse"
 
 
+async def test_fan_speed_without_power(
+    mocked: MockedCloud,
+    meiju: MeijuCloud,
+) -> None:
+    """Test a fan without a power attribute reads its speed."""
+    device = await refreshed_device(mocked, meiju, {"gear": 2})
+
+    assert device.fan_percentage(SPEED_ONLY) == 50
+
+
 async def test_fan_without_attributes(
     mocked: MockedCloud,
     meiju: MeijuCloud,
@@ -118,6 +129,7 @@ async def test_fan_without_attributes(
         pytest.param({"swing": "unknown"}, True, None, id="unknown"),
         pytest.param({"swing": "default"}, True, True, id="on"),
         pytest.param({"swing": "off"}, True, False, id="off"),
+        pytest.param({"swing": 0}, True, False, id="numeric_off"),
         pytest.param({"en_swing": "off", "swing": "off"}, False, False, id="disabled"),
         pytest.param({"en_swing": "on"}, True, None, id="enabled"),
     ],
@@ -179,6 +191,14 @@ async def test_fan_oscillation(
             {"preset_mode": "normal"},
             {"power": "on", "mode": 1},
             id="turn_on_preset",
+        ),
+        pytest.param(
+            {"mode": 2},
+            "async_fan_turn_on",
+            (),
+            {"percentage": 75, "preset_mode": "normal"},
+            {"power": "on", "mode": 1, "gear": 3},
+            id="turn_on_requested_preset_speeds",
         ),
         pytest.param({}, "async_fan_turn_off", (), {}, {"power": "off"}, id="off"),
         pytest.param(
@@ -307,3 +327,22 @@ async def test_fan_control_without_change(
     await getattr(device, method)(item, *args, **kwargs)
 
     assert MEIJU_CONTROL not in mocked.requests
+
+
+async def test_fan_zero_percentage_without_speeds(
+    mocked: MockedCloud,
+    meiju: MeijuCloud,
+) -> None:
+    """Test 0% turns off a fan without speeds."""
+    item = FanField(key="fan", power="power")
+    device = await refreshed_device(
+        mocked,
+        meiju,
+        {"power": "on"},
+        DeviceProfile(fans=(item,)),
+    )
+    mocked.post(MEIJU_CONTROL, payload=reply())
+
+    await device.async_set_fan_percentage(item, 0)
+
+    assert sent_controls(mocked) == [{"power": "off"}]

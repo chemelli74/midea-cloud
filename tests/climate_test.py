@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from mideacloud import MeijuCloud
+from mideacloud import MeijuCloud, MideaCloudApiError
 from mideacloud.devices import ClimateAction
 from mideacloud.profiles import ClimateField, DeviceProfile
 
@@ -62,6 +62,12 @@ RANGE = ClimateField(
     action_compressor="compressor",
     action_fan="fan",
     action_direction="direction",
+)
+RANGE_WITHOUT_TELEMETRY = replace(
+    RANGE,
+    action_compressor=None,
+    action_fan=None,
+    action_direction=None,
 )
 BARE = ClimateField(key="bare", hvac_modes={"off": {}})
 
@@ -210,6 +216,65 @@ async def test_climate_keeps_last_mode(
     assert device.climate_hvac_mode(item) == mode
 
 
+@pytest.mark.parametrize(
+    ("item", "method", "args"),
+    [
+        pytest.param(
+            THERMOSTAT,
+            "async_set_climate_hvac_mode",
+            ("cool",),
+            id="hvac_mode",
+        ),
+        pytest.param(
+            THERMOSTAT,
+            "async_set_climate_temperature",
+            (22, "cool"),
+            id="temperature_and_mode",
+        ),
+        pytest.param(
+            replace(THERMOSTAT, target_temperature=None),
+            "async_set_climate_temperature",
+            (22, "cool"),
+            id="mode_without_target",
+        ),
+    ],
+)
+async def test_climate_remembers_set_mode(
+    mocked: MockedCloud,
+    meiju: MeijuCloud,
+    item: ClimateField,
+    method: str,
+    args: tuple[Any, ...],
+) -> None:
+    """Test a mode set successfully is the one kept on an unmatched status."""
+    device = await refreshed_device(mocked, meiju, {"power": "on", "mode": "heat"})
+    assert device.climate_hvac_mode(item) == "heat"
+    mocked.post(MEIJU_CONTROL, payload=reply())
+    mocked.post(MEIJU_STATUS, payload=reply({"power": "on", "mode": "turbo"}))
+
+    await getattr(device, method)(item, *args)
+    await device.async_refresh()
+
+    assert device.climate_hvac_mode(item) == "cool"
+
+
+async def test_climate_failed_control_keeps_last_mode(
+    mocked: MockedCloud,
+    meiju: MeijuCloud,
+) -> None:
+    """Test a failed mode change does not replace the last mode."""
+    device = await refreshed_device(mocked, meiju, {"power": "on", "mode": "heat"})
+    assert device.climate_hvac_mode(THERMOSTAT) == "heat"
+    mocked.post(MEIJU_CONTROL, payload=reply(code=1))
+    mocked.post(MEIJU_STATUS, payload=reply({"power": "on", "mode": "turbo"}))
+
+    with pytest.raises(MideaCloudApiError):
+        await device.async_set_climate_hvac_mode(THERMOSTAT, "cool")
+    await device.async_refresh()
+
+    assert device.climate_hvac_mode(THERMOSTAT) == "heat"
+
+
 async def test_climate_unmatched_mode_without_history(
     mocked: MockedCloud,
     meiju: MeijuCloud,
@@ -310,6 +375,30 @@ async def test_climate_temperature_range(
             {"power": "on", "mode": "heat"},
             ClimateAction.HEATING,
             id="heat_unknown_temperature",
+        ),
+        pytest.param(
+            RANGE_WITHOUT_TELEMETRY,
+            {"power": "on", "mode": "auto", "indoor": 16, "low": 18, "high": 26},
+            ClimateAction.HEATING,
+            id="range_below",
+        ),
+        pytest.param(
+            RANGE_WITHOUT_TELEMETRY,
+            {"power": "on", "mode": "auto", "indoor": 28, "low": 18, "high": 26},
+            ClimateAction.COOLING,
+            id="range_above",
+        ),
+        pytest.param(
+            RANGE_WITHOUT_TELEMETRY,
+            {"power": "on", "mode": "auto", "indoor": 22, "low": 18, "high": 26},
+            ClimateAction.IDLE,
+            id="range_within",
+        ),
+        pytest.param(
+            RANGE_WITHOUT_TELEMETRY,
+            {"power": "on", "mode": "auto", "low": 18, "high": 26},
+            ClimateAction.IDLE,
+            id="range_unknown_temperature",
         ),
         pytest.param(
             THERMOSTAT,
@@ -552,6 +641,13 @@ async def test_climate_control(
             {"high": "25"},
             id="range_high",
         ),
+        pytest.param(
+            THERMOSTAT,
+            "async_climate_turn_on",
+            (),
+            {"power": "on"},
+            id="turn_on_without_mode",
+        ),
     ],
 )
 async def test_climate_other_controls(
@@ -620,7 +716,12 @@ async def test_climate_control_without_change(
     args: tuple[Any, ...],
 ) -> None:
     """Test controls a thermostat does not support send nothing."""
-    device = await refreshed_device(mocked, meiju, {"power": "on", "mode": "auto"})
+    device = await refreshed_device(
+        mocked,
+        meiju,
+        {"power": "on", "mode": "auto"},
+        DeviceProfile(climates=(item,)),
+    )
 
     await getattr(device, method)(item, *args)
 

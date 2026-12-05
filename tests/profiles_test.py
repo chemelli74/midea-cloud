@@ -141,3 +141,43 @@ def test_air_conditioner_shared_model_exceptions(sn8: str) -> None:
         "high",
         "max",
     ]
+
+
+@pytest.mark.parametrize(
+    ("status", "available"),
+    [
+        pytest.param(
+            {"remove_peculiar_smell": 1, "air_exhaust": 0},
+            {"remove_peculiar_smell": True, "air_exhaust": False},
+            id="odor_removal_on",
+        ),
+        pytest.param(
+            {"down_wind_left_switch": 1, "down_wind_right_switch": 1},
+            {"down_wind_left_switch": True, "down_wind_right_switch": True},
+            id="down_wind_both_off",
+        ),
+        pytest.param(
+            {"down_wind_left_switch": 0, "down_wind_right_switch": 1},
+            {"down_wind_left_switch": True, "down_wind_right_switch": False},
+            id="down_wind_left_on",
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_air_conditioner_exclusive_switches(
+    mocked: MockedCloud,
+    meiju: MeijuCloud,
+    status: dict[str, int],
+    available: dict[str, bool],
+) -> None:
+    """Test an active exclusive switch stays available and blocks its peer."""
+    device = get_cloud_device(meiju, replace(APPLIANCE, sn8="22259015"))
+    assert isinstance(device, MideaCloudDevice)
+    switches = {item.key: item for item in device.profile.switches}
+    mock_meiju_login(mocked)
+    mocked.post(MEIJU_STATUS, payload=reply(status))
+    mocked.post(MEIJU_STATUS, payload=reply(), repeat=len(device.profile.queries) - 1)
+
+    await device.async_refresh()
+
+    assert {key: device.is_available(switches[key]) for key in available} == available

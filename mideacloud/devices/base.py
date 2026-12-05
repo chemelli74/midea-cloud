@@ -231,8 +231,7 @@ class MideaCloudDevice:
 
     async def async_set(self, control: Mapping[str, Any]) -> None:
         """Send a control and store what was sent."""
-        outgoing = {key: self._attributes.get(key) for key in self.profile.centralized}
-        outgoing.update(control)
+        outgoing = dict(control)
         for calculation in self.profile.calculate_set:
             if not outgoing.keys() & set(calculation.inputs):
                 continue
@@ -241,12 +240,16 @@ class MideaCloudDevice:
                 outgoing[calculation.output] = result
         defaults = self.profile.default_values
         local = {key: value for key, value in outgoing.items() if key in defaults}
-        to_send = {
+        changes = {
             key: value
             for key, value in outgoing.items()
             if key not in defaults and self._accepts(key)
         }
-        wire = self._to_wire(to_send)
+        # Centralized values, local-only ones included, ride along with every send.
+        centralized = {
+            key: self._attributes.get(key) for key in self.profile.centralized
+        }
+        wire = self._to_wire(centralized | changes if changes else {})
         if wire:
             await self._cloud.send_device_control(
                 self.appliance,
@@ -325,13 +328,15 @@ class MideaCloudDevice:
         *,
         on: bool,
     ) -> Any:  # noqa: ANN401
+        if rationale is not None:
+            return rationale[int(on)]
         current = self.get_value(key)
         if isinstance(current, str):
             if current.lower() in _YES_NO:
                 return "yes" if on else "no"
             if current.lower() in _ON_OFF:
                 return "on" if on else "off"
-        return (rationale or self.profile.rationale)[int(on)]
+        return self.profile.rationale[int(on)]
 
     def _current_values(self, keys: tuple[str, ...]) -> dict[str, Any]:
         return {
@@ -645,6 +650,8 @@ class MideaCloudDevice:
 
     def _estimated_action(self, item: ClimateField, mode: str) -> ClimateAction:
         current = self.climate_current_temperature(item)
+        if self.climate_uses_temperature_range(item):
+            return self._estimated_range_action(item, current)
         target = self.climate_target_temperature(item)
         if current is None or target is None:
             return _MODE_DIRECTIONS.get(mode, ClimateAction.IDLE)
@@ -656,6 +663,19 @@ class MideaCloudDevice:
         if (mode == _MODE_COOL and current > target) or (
             auto and current > target + _AUTO_HYSTERESIS
         ):
+            return ClimateAction.COOLING
+        return ClimateAction.IDLE
+
+    def _estimated_range_action(
+        self,
+        item: ClimateField,
+        current: float | None,
+    ) -> ClimateAction:
+        low = self.climate_target_temperature_low(item)
+        high = self.climate_target_temperature_high(item)
+        if current is not None and low is not None and current < low:
+            return ClimateAction.HEATING
+        if current is not None and high is not None and current > high:
             return ClimateAction.COOLING
         return ClimateAction.IDLE
 
@@ -684,8 +704,10 @@ class MideaCloudDevice:
         if key is None:
             return
         control = {key: self._wire_on_off(key, None, on=on)}
-        if on and item.pre_mode is not None:
-            control[item.pre_mode] = self.get_value(item.pre_mode)
+        # The Lua codec needs the mode to build a power-on command.
+        mode = self.get_value(item.pre_mode) if on and item.pre_mode else None
+        if item.pre_mode is not None and mode is not None:
+            control[item.pre_mode] = mode
         await self.async_set(control)
 
     async def async_climate_turn_on(self, item: ClimateField) -> None:
@@ -704,6 +726,7 @@ class MideaCloudDevice:
         """Set a thermostat's operating mode."""
         if status := item.hvac_modes[mode]:
             await self.async_set(status)
+            self._last_hvac_modes[item.key] = mode
 
     async def async_set_climate_temperature(
         self,
@@ -718,7 +741,7 @@ class MideaCloudDevice:
         keys = item.target_temperature
         if keys is None:
             if control:
-                await self.async_set(control)
+                await self._async_set_climate_control(item, control, hvac_mode)
             return
         if isinstance(keys, str):
             control[keys] = temperature
@@ -729,7 +752,17 @@ class MideaCloudDevice:
             whole, fraction = divmod(round(temperature * 2) / 2, 1)
             control[keys[0]] = int(whole)
             control[keys[1]] = fraction
+        await self._async_set_climate_control(item, control, hvac_mode)
+
+    async def _async_set_climate_control(
+        self,
+        item: ClimateField,
+        control: Mapping[str, Any],
+        hvac_mode: str | None,
+    ) -> None:
         await self.async_set(control)
+        if hvac_mode is not None:
+            self._last_hvac_modes[item.key] = hvac_mode
 
     async def async_set_climate_temperature_range(
         self,
@@ -798,7 +831,7 @@ class MideaCloudDevice:
 
     def fan_percentage(self, item: FanField) -> int | None:
         """Return a fan's speed as a percentage; 0 while it is off."""
-        if not self.fan_is_on(item):
+        if item.power is not None and not self.fan_is_on(item):
             return 0
         speeds = self.fan_speeds(item)
         index = next(
@@ -837,7 +870,7 @@ class MideaCloudDevice:
         if value in rationale:
             return bool(rationale.index(value))
         # Values such as "diy" or "normal" are oscillation patterns.
-        return True
+        return as_bool(value) is not False
 
     def fan_direction(self, item: FanField) -> str | None:
         """Return a fan's direction."""
@@ -875,8 +908,7 @@ class MideaCloudDevice:
         speeds = self.fan_speeds(item)
         if preset_mode is not None:
             control.update(self._fan_preset(item, preset_mode))
-            if preset_mode in item.preset_speeds:
-                speeds = speed_commands(item.preset_speeds[preset_mode])
+            speeds = speed_commands(item.preset_speeds.get(preset_mode, item.speeds))
         if percentage is not None and speeds:
             control.update(self._fan_speed(speeds, percentage))
         if control:
@@ -889,10 +921,10 @@ class MideaCloudDevice:
 
     async def async_set_fan_percentage(self, item: FanField, percentage: int) -> None:
         """Set a fan's speed; 0 turns it off."""
-        if not (speeds := self.fan_speeds(item)):
-            return
         if percentage == 0:
             await self.async_fan_turn_off(item)
+            return
+        if not (speeds := self.fan_speeds(item)):
             return
         control = {} if self.fan_is_on(item) else self._fan_power(item, on=True)
         control.update(self._fan_speed(speeds, percentage))

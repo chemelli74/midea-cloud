@@ -233,8 +233,9 @@ async def refreshed_device(
 ) -> MideaCloudDevice:
     """Return a device whose first refresh reported a status."""
     mock_meiju_login(mocked)
-    mocked.post(MEIJU_STATUS, payload=reply(status))
     device = MideaCloudDevice(meiju, APPLIANCE, profile)
+    mocked.post(MEIJU_STATUS, payload=reply(status))
+    mocked.post(MEIJU_STATUS, payload=reply(), repeat=len(device.profile.queries) - 1)
     await device.async_refresh()
     return device
 

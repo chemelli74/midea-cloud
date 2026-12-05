@@ -434,6 +434,18 @@ async def test_switch_state(
         ),
         pytest.param(SwitchField(key="eco"), False, {"eco": "off"}, id="on_off"),
         pytest.param(
+            SwitchField(key="mode"),
+            True,
+            {"mode": "on"},
+            id="unrecognised_string",
+        ),
+        pytest.param(
+            SwitchField(key="eco", rationale=("on", "off")),
+            True,
+            {"eco": "off"},
+            id="inverted_rationale",
+        ),
+        pytest.param(
             SwitchField(key="level", rationale=(0, 1)),
             True,
             {"level": 1},
@@ -790,3 +802,28 @@ async def test_button_command_not_changed_by_controls(
 
     assert button.command == {"settings": {"level": 1}}
     assert sent_controls(mocked)[2] == {"settings": {"level": 1}}
+
+
+async def test_centralized_local_value_is_sent(
+    mocked: MockedCloud,
+    meiju: MeijuCloud,
+) -> None:
+    """Test a centralized local-only value goes with sends, not on its own."""
+    profile = DeviceProfile(
+        centralized=("buzzer",),
+        switches=(
+            SwitchField(key="buzzer", default_value="on"),
+            SwitchField(key="power"),
+        ),
+    )
+    device = await refreshed_device(mocked, meiju, {"power": "off"}, profile)
+    mocked.post(MEIJU_CONTROL, payload=reply(), repeat=2)
+
+    await device.async_set({"power": "on"})
+    await device.async_set({"buzzer": "off"})
+    await device.async_set({"power": "off"})
+
+    assert sent_controls(mocked) == [
+        {"buzzer": "on", "power": "on"},
+        {"buzzer": "off", "power": "off"},
+    ]
