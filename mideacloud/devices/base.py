@@ -231,11 +231,17 @@ class MideaCloudDevice:
 
     async def async_set(self, control: Mapping[str, Any]) -> None:
         """Send a control and store what was sent."""
+        centralized = {
+            key: self._attributes.get(key) for key in self.profile.centralized
+        }
         outgoing = dict(control)
         for calculation in self.profile.calculate_set:
             if not outgoing.keys() & set(calculation.inputs):
                 continue
-            values = {key: outgoing.get(key) for key in calculation.inputs}
+            values = {
+                key: outgoing.get(key, centralized.get(key))
+                for key in calculation.inputs
+            }
             if (result := _compute(calculation, values)) is not _MISSING:
                 outgoing[calculation.output] = result
         defaults = self.profile.default_values
@@ -246,10 +252,8 @@ class MideaCloudDevice:
             if key not in defaults and self._accepts(key)
         }
         # Centralized values, local-only ones included, ride along with every send.
-        centralized = {
-            key: self._attributes.get(key) for key in self.profile.centralized
-        }
-        wire = self._to_wire(centralized | changes if changes else {})
+        requested = {key: local[key] for key in centralized.keys() & local.keys()}
+        wire = self._to_wire(centralized | requested | changes if changes else {})
         if wire:
             await self._cloud.send_device_control(
                 self.appliance,

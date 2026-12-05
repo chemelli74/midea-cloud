@@ -819,11 +819,45 @@ async def test_centralized_local_value_is_sent(
     device = await refreshed_device(mocked, meiju, {"power": "off"}, profile)
     mocked.post(MEIJU_CONTROL, payload=reply(), repeat=2)
 
+    mocked.post(MEIJU_CONTROL, payload=reply())
+
     await device.async_set({"power": "on"})
     await device.async_set({"buzzer": "off"})
     await device.async_set({"power": "off"})
+    await device.async_set({"buzzer": "on", "power": "on"})
 
     assert sent_controls(mocked) == [
         {"buzzer": "on", "power": "on"},
         {"buzzer": "off", "power": "off"},
+        {"buzzer": "on", "power": "on"},
+    ]
+
+
+async def test_calculation_reads_centralized_value(
+    mocked: MockedCloud,
+    meiju: MeijuCloud,
+) -> None:
+    """Test a calculation reads a stored centralized input the request lacks."""
+    profile = DeviceProfile(
+        centralized=("scale",),
+        calculate_set=(
+            Calculation(
+                output="raw_temperature",
+                inputs=("temperature", "scale"),
+                compute=lambda v: v["temperature"] * v["scale"],
+            ),
+        ),
+    )
+    device = await refreshed_device(
+        mocked,
+        meiju,
+        {"scale": 2, "temperature": 20, "raw_temperature": 40},
+        profile,
+    )
+    mocked.post(MEIJU_CONTROL, payload=reply())
+
+    await device.async_set({"temperature": 22})
+
+    assert sent_controls(mocked) == [
+        {"scale": 2, "temperature": 22, "raw_temperature": 44},
     ]
