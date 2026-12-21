@@ -246,6 +246,73 @@ def test_profile_names_are_slugs(profile: DeviceProfile) -> None:
     assert [name for name in names if not SLUG.fullmatch(name)] == []
 
 
+@pytest.mark.parametrize("profile", PROFILE_VARIANTS)
+def test_profile_enum_sensors_have_no_state_class(profile: DeviceProfile) -> None:
+    """Test enum sensors have no state class, which HA rejects for them."""
+    assert [
+        item.key
+        for item in profile.sensors
+        if item.device_class == "enum" and item.state_class is not None
+    ] == []
+
+
+@pytest.mark.parametrize("profile", PROFILE_VARIANTS)
+def test_profile_selects_keep_commands_apart(profile: DeviceProfile) -> None:
+    """Test mode selects hold no operation commands that leave the mode as it is."""
+    mixed: list[tuple[str, str]] = []
+    for item in profile.selects:
+        status = item.status_attribute or item.status_key
+        if not any(status in option for option in item.options.values()):
+            continue
+        commands = [
+            next(iter(option))
+            for option in item.options.values()
+            if len(option) == 1 and status not in option
+        ]
+        mixed.extend(
+            (item.key, key) for key in set(commands) if commands.count(key) > 1
+        )
+
+    assert mixed == []
+
+
+@pytest.mark.parametrize("profile", PROFILE_VARIANTS)
+def test_profile_battery_sensors_report_a_battery(profile: DeviceProfile) -> None:
+    """Test only battery levels use the battery device class."""
+    assert [
+        item.key
+        for item in profile.sensors
+        if item.device_class == "battery"
+        and "battery" not in f"{item.key} {item.translation_key}"
+    ] == []
+
+
+@pytest.mark.parametrize("profile", PROFILE_VARIANTS)
+def test_profile_number_commands_send_the_value(profile: DeviceProfile) -> None:
+    """Test number commands carry the chosen value."""
+    assert [
+        item.key
+        for item in profile.numbers
+        if item.command is not None and "{value}" not in item.command.values()
+    ] == []
+
+
+@pytest.mark.parametrize("profile", PROFILE_VARIANTS)
+def test_profile_select_options_match_on_distinct_values(
+    profile: DeviceProfile,
+) -> None:
+    """Test no select option matches on a value every option shares."""
+    shared = [
+        (item.key, key)
+        for item in profile.selects
+        if len(item.options) > 1
+        for key, value in next(iter(item.options.values())).items()
+        if all(option.get(key) == value for option in item.options.values())
+    ]
+
+    assert shared == []
+
+
 @pytest.mark.asyncio
 async def test_central_heating_queries(
     mocked: MockedCloud,
