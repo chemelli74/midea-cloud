@@ -1,5 +1,6 @@
 """Midea cloud light engine tests."""
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -247,3 +248,23 @@ async def test_light_control_without_power(
     await getattr(device, method)(BARE)
 
     assert MEIJU_CONTROL not in mocked.requests
+
+
+async def test_light_turn_on_after_pending_turn_off(
+    mocked: MockedCloud,
+    meiju: MeijuCloud,
+) -> None:
+    """Test a turn-on waits for a pending turn-off before checking the power."""
+    device = await refreshed_device(mocked, meiju, {"led_power": "on"}, PROFILE)
+    mocked.post(MEIJU_CONTROL, payload=reply(), repeat=3)
+
+    await asyncio.gather(
+        device.async_light_turn_off(LIGHT),
+        device.async_light_turn_on(LIGHT, brightness=255),
+    )
+
+    assert sent_controls(mocked) == [
+        {"led_power": "off"},
+        {"led_power": "on"},
+        {"brightness": 100},
+    ]
