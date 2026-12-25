@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 from mideacloud.models import MideaCloudAppliance
 
+from .a1 import A1_PROFILE
 from .ac import AC_PROFILE
 from .air_conditioner_exceptions import AC_EXCEPTIONS
 from .air_purifier_exceptions import FC_EXCEPTIONS
@@ -29,6 +30,7 @@ from .d9 import D9_PROFILE
 from .da import DA_PROFILE
 from .db import DB_PROFILE
 from .dc import DC_PROFILE
+from .dehumidifier_exceptions import A1_EXCEPTIONS
 from .dishwasher_exceptions import E1_EXCEPTIONS
 from .disinfection_cabinet_exceptions import B3_EXCEPTIONS
 from .ducted_controller_exceptions import CC_EXCEPTIONS
@@ -46,6 +48,7 @@ from .fa import FA_PROFILE
 from .fan_exceptions import FA_EXCEPTIONS
 from .fb import FB_PROFILE
 from .fc import FC_PROFILE
+from .fd import FD_PROFILE
 from .fresh_air_system_exceptions import CE_EXCEPTIONS
 from .front_load_washer_exceptions import DB_EXCEPTIONS
 from .gas_stove_exceptions import B7_EXCEPTIONS
@@ -54,6 +57,7 @@ from .health_kettle_exceptions import X15_EXCEPTIONS
 from .heat_pump_exceptions import C3_EXCEPTIONS
 from .heat_pump_water_heater_exceptions import CD_EXCEPTIONS
 from .heater_exceptions import FB_EXCEPTIONS
+from .humidifier_exceptions import FD_EXCEPTIONS
 from .ice_maker_exceptions import X5D_EXCEPTIONS
 from .induction_cooker_exceptions import E7_EXCEPTIONS
 from .integrated_stove_exceptions import X9C_EXCEPTIONS
@@ -72,6 +76,7 @@ from .model import (
     FanField,
     Field,
     FieldChanges,
+    HumidifierField,
     LightField,
     LockField,
     NotCondition,
@@ -116,6 +121,7 @@ PROFILES: Mapping[int, tuple[DeviceProfile, Mapping[str, ProfileExceptions]]] = 
     0x5D: (X5D_PROFILE, X5D_EXCEPTIONS),
     0x9B: (X9B_PROFILE, X9B_EXCEPTIONS),
     0x9C: (X9C_PROFILE, X9C_EXCEPTIONS),
+    0xA1: (A1_PROFILE, A1_EXCEPTIONS),
     0xAC: (AC_PROFILE, AC_EXCEPTIONS),
     0xB0: (B0_PROFILE, B0_EXCEPTIONS),
     0xB2: (B2_PROFILE, B2_EXCEPTIONS),
@@ -146,6 +152,7 @@ PROFILES: Mapping[int, tuple[DeviceProfile, Mapping[str, ProfileExceptions]]] = 
     0xFA: (FA_PROFILE, FA_EXCEPTIONS),
     0xFB: (FB_PROFILE, FB_EXCEPTIONS),
     0xFC: (FC_PROFILE, FC_EXCEPTIONS),
+    0xFD: (FD_PROFILE, FD_EXCEPTIONS),
 }
 
 
@@ -169,6 +176,7 @@ __all__ = [
     "FanField",
     "Field",
     "FieldChanges",
+    "HumidifierField",
     "LightField",
     "LockField",
     "NotCondition",

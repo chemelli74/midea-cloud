@@ -21,6 +21,7 @@ from mideacloud.profiles.model import (
     EqualCondition,
     FanField,
     Field,
+    HumidifierField,
     LightField,
     LockField,
     NotCondition,
@@ -146,6 +147,16 @@ class ClimateAction(StrEnum):
     IDLE = "idle"
 
 
+class HumidifierAction(StrEnum):
+    """What a humidifier is currently doing."""
+
+    OFF = "off"
+    HUMIDIFYING = "humidifying"
+    DRYING = "drying"
+    IDLE = "idle"
+
+
+_DEHUMIDIFIER = "dehumidifier"
 _MODE_ACTIONS = {
     _MODE_OFF: ClimateAction.OFF,
     _MODE_FAN_ONLY: ClimateAction.FAN,
@@ -1126,6 +1137,73 @@ class MideaCloudDevice:
         """Move a cover to a position."""
         if item.position is not None:
             await self.async_set({item.position: position})
+
+    def humidifier_is_on(self, item: HumidifierField) -> bool | None:
+        """Return whether a humidifier is on."""
+        if item.power is None:
+            return None
+        return self._is_on(item.power, None)
+
+    def humidifier_current_humidity(self, item: HumidifierField) -> float | None:
+        """Return the measured humidity."""
+        return self._measurement(item.current_humidity)
+
+    def humidifier_target_humidity(self, item: HumidifierField) -> float | None:
+        """Return the target humidity."""
+        return self._measurement(item.target_humidity)
+
+    def humidifier_mode(self, item: HumidifierField) -> str | None:
+        """Return a humidifier's current mode."""
+        return self._match_modes(item.modes)
+
+    def humidifier_action(self, item: HumidifierField) -> HumidifierAction:
+        """Return what a humidifier is currently doing."""
+        if not self.humidifier_is_on(item):
+            return HumidifierAction.OFF
+        current = self.humidifier_current_humidity(item)
+        target = self.humidifier_target_humidity(item)
+        if current is None or target is None:
+            return HumidifierAction.IDLE
+        if item.device_class == _DEHUMIDIFIER:
+            return (
+                HumidifierAction.DRYING if current > target else HumidifierAction.IDLE
+            )
+        return (
+            HumidifierAction.HUMIDIFYING if current < target else HumidifierAction.IDLE
+        )
+
+    async def _async_set_humidifier_power(
+        self,
+        item: HumidifierField,
+        *,
+        on: bool,
+    ) -> None:
+        if item.power is not None:
+            await self.async_set(
+                {item.power: self._wire_on_off(item.power, None, on=on)}
+            )
+
+    async def async_humidifier_turn_on(self, item: HumidifierField) -> None:
+        """Turn a humidifier on."""
+        await self._async_set_humidifier_power(item, on=True)
+
+    async def async_humidifier_turn_off(self, item: HumidifierField) -> None:
+        """Turn a humidifier off."""
+        await self._async_set_humidifier_power(item, on=False)
+
+    async def async_set_humidifier_humidity(
+        self,
+        item: HumidifierField,
+        humidity: int,
+    ) -> None:
+        """Set the target humidity."""
+        if item.target_humidity is not None:
+            await self.async_set({item.target_humidity: humidity})
+
+    async def async_set_humidifier_mode(self, item: HumidifierField, mode: str) -> None:
+        """Set a humidifier's mode."""
+        if item.modes is not None:
+            await self.async_set(item.modes[mode])
 
     def number_value(self, item: NumberField) -> float | None:
         """Return a number's value."""
