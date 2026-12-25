@@ -17,6 +17,7 @@ from .b7 import B7_PROFILE
 from .bc import BC_PROFILE
 from .bf import BF_PROFILE
 from .blender_exceptions import F1_EXCEPTIONS
+from .c1 import C1_PROFILE
 from .c2 import C2_PROFILE
 from .c3 import C3_PROFILE
 from .ca import CA_PROFILE
@@ -26,6 +27,7 @@ from .ce import CE_PROFILE
 from .central_heating_exceptions import CF_EXCEPTIONS
 from .cf import CF_PROFILE
 from .clothes_dryer_exceptions import DC_EXCEPTIONS
+from .combi_boiler_exceptions import C1_EXCEPTIONS
 from .d9 import D9_PROFILE
 from .da import DA_PROFILE
 from .db import DB_PROFILE
@@ -86,6 +88,7 @@ from .model import (
     SensorField,
     SpeedRange,
     SwitchField,
+    WaterHeaterField,
     apply_exceptions,
     select_profile,
 )
@@ -130,6 +133,7 @@ PROFILES: Mapping[int, tuple[DeviceProfile, Mapping[str, ProfileExceptions]]] = 
     0xB7: (B7_PROFILE, B7_EXCEPTIONS),
     0xBC: (BC_PROFILE, BC_EXCEPTIONS),
     0xBF: (BF_PROFILE, BF_EXCEPTIONS),
+    0xC1: (C1_PROFILE, C1_EXCEPTIONS),
     0xC2: (C2_PROFILE, C2_EXCEPTIONS),
     0xC3: (C3_PROFILE, C3_EXCEPTIONS),
     0xCA: (CA_PROFILE, CA_EXCEPTIONS),
@@ -186,6 +190,7 @@ __all__ = [
     "SensorField",
     "SpeedRange",
     "SwitchField",
+    "WaterHeaterField",
     "apply_exceptions",
     "get_profile",
     "select_profile",

@@ -29,6 +29,7 @@ from mideacloud.profiles.model import (
     SelectField,
     SensorField,
     SwitchField,
+    WaterHeaterField,
     speed_commands,
 )
 
@@ -1204,6 +1205,78 @@ class MideaCloudDevice:
         """Set a humidifier's mode."""
         if item.modes is not None:
             await self.async_set(item.modes[mode])
+
+    def water_heater_is_on(self, item: WaterHeaterField) -> bool | None:
+        """Return whether a water heater is on."""
+        if item.power is None:
+            return None
+        return self._is_on(item.power, None)
+
+    def water_heater_operation(self, item: WaterHeaterField) -> str | None:
+        """Return a water heater's current operation."""
+        return self._match_modes(item.operations)
+
+    def water_heater_temperature_unit(self, item: WaterHeaterField) -> str:
+        """Return a water heater's temperature unit."""
+        return self._temperature_unit(item.unit_attribute)
+
+    def water_heater_current_temperature(
+        self,
+        item: WaterHeaterField,
+    ) -> float | None:
+        """Return the measured water temperature."""
+        return self._measurement(item.current_temperature)
+
+    def water_heater_target_temperature(
+        self,
+        item: WaterHeaterField,
+    ) -> float | None:
+        """Return the target water temperature."""
+        return self._measurement(item.target_temperature)
+
+    def water_heater_min_temperature(self, item: WaterHeaterField) -> float:
+        """Return the lowest target temperature."""
+        return self._bound(item.min_temp, 30)
+
+    def water_heater_max_temperature(self, item: WaterHeaterField) -> float:
+        """Return the highest target temperature."""
+        return self._bound(item.max_temp, 75)
+
+    async def _async_set_water_heater_power(
+        self,
+        item: WaterHeaterField,
+        *,
+        on: bool,
+    ) -> None:
+        if item.power is not None:
+            wire = self._wire_on_off(item.power, None, on=on)
+            await self.async_set({item.power: wire})
+
+    async def async_water_heater_turn_on(self, item: WaterHeaterField) -> None:
+        """Turn a water heater on."""
+        await self._async_set_water_heater_power(item, on=True)
+
+    async def async_water_heater_turn_off(self, item: WaterHeaterField) -> None:
+        """Turn a water heater off."""
+        await self._async_set_water_heater_power(item, on=False)
+
+    async def async_set_water_heater_temperature(
+        self,
+        item: WaterHeaterField,
+        temperature: float,
+    ) -> None:
+        """Set the target water temperature."""
+        if item.target_temperature is not None:
+            await self.async_set({item.target_temperature: temperature})
+
+    async def async_set_water_heater_operation(
+        self,
+        item: WaterHeaterField,
+        operation: str,
+    ) -> None:
+        """Set a water heater's operation."""
+        if item.operations is not None:
+            await self.async_set(item.operations[operation])
 
     def number_value(self, item: NumberField) -> float | None:
         """Return a number's value."""

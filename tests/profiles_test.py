@@ -42,6 +42,7 @@ FIELD_KINDS = (
     "lights",
     "covers",
     "humidifiers",
+    "water_heaters",
 )
 HVAC_MODES = {"off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"}
 SLUG = re.compile(r"[a-z0-9_]+")
@@ -249,6 +250,8 @@ def test_profile_names_are_slugs(profile: DeviceProfile) -> None:
         names.extend(light.effects or {})
     for humidifier in profile.humidifiers:
         names.extend(humidifier.modes or {})
+    for water_heater in profile.water_heaters:
+        names.extend(water_heater.operations or {})
 
     assert [name for name in names if not SLUG.fullmatch(name)] == []
 
@@ -260,6 +263,16 @@ def test_profile_enum_sensors_have_no_state_class(profile: DeviceProfile) -> Non
         item.key
         for item in profile.sensors
         if item.device_class == "enum" and item.state_class is not None
+    ] == []
+
+
+@pytest.mark.parametrize("profile", PROFILE_VARIANTS)
+def test_profile_enum_sensors_have_no_unit(profile: DeviceProfile) -> None:
+    """Test enum sensors have no unit, which HA rejects for them."""
+    assert [
+        item.key
+        for item in profile.sensors
+        if item.device_class == "enum" and item.unit is not None
     ] == []
 
 

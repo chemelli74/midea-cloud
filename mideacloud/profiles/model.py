@@ -310,6 +310,28 @@ class HumidifierField(Field):
 
 
 @dataclass(frozen=True, kw_only=True)
+class WaterHeaterField(Field):
+    """A water heater; a str bound names the attribute holding it."""
+
+    power: str | None = None
+    operations: Mapping[str, Command] | None = None
+    current_temperature: str | None = None
+    target_temperature: str | None = None
+    min_temp: float | str = 30
+    max_temp: float | str = 75
+    precision: float = 1
+    unit_attribute: str | None = None
+
+    @property
+    def written_attributes(self) -> set[str]:
+        """Return the attributes the water heater writes."""
+        keys = {key for key in (self.power, self.target_temperature) if key is not None}
+        for command in (self.operations or {}).values():
+            keys.update(command)
+        return keys
+
+
+@dataclass(frozen=True, kw_only=True)
 class DeviceProfile:
     """Everything the engine needs to read and control one appliance model."""
 
@@ -331,6 +353,7 @@ class DeviceProfile:
     lights: tuple[LightField, ...] = ()
     covers: tuple[CoverField, ...] = ()
     humidifiers: tuple[HumidifierField, ...] = ()
+    water_heaters: tuple[WaterHeaterField, ...] = ()
 
     @property
     def default_values(self) -> dict[str, Any]:
@@ -363,6 +386,7 @@ class DeviceProfile:
             *self.lights,
             *self.covers,
             *self.humidifiers,
+            *self.water_heaters,
         )
         for item in fields:
             keys.update((item.key, item.status_key))
@@ -380,9 +404,15 @@ class DeviceProfile:
         for switch in self.switches:
             keys.update((*switch.also_set, *switch.merge_attributes))
         composites: tuple[
-            ClimateField | FanField | LightField | HumidifierField,
+            ClimateField | FanField | LightField | HumidifierField | WaterHeaterField,
             ...,
-        ] = (*self.climates, *self.fans, *self.lights, *self.humidifiers)
+        ] = (
+            *self.climates,
+            *self.fans,
+            *self.lights,
+            *self.humidifiers,
+            *self.water_heaters,
+        )
         for composite in composites:
             keys.update(composite.written_attributes)
         keys.update(item.position for item in self.covers if item.position)
@@ -417,6 +447,7 @@ class ProfileExceptions(TypedDict, total=False):
     lights: FieldChanges[LightField]
     covers: FieldChanges[CoverField]
     humidifiers: FieldChanges[HumidifierField]
+    water_heaters: FieldChanges[WaterHeaterField]
 
 
 _FIELD_KINDS = (
@@ -432,6 +463,7 @@ _FIELD_KINDS = (
     "lights",
     "covers",
     "humidifiers",
+    "water_heaters",
 )
 _PROFILE_SETTINGS = (
     "rationale",
