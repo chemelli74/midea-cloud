@@ -1135,20 +1135,22 @@ class MideaCloudDevice:
         """Turn a light on, optionally setting brightness, color or effect."""
         control = self._light_control(item, brightness, color_temp_kelvin, effect)
         command = item.command or {}
-        if item.power is not None:
-            on = self._wire_on_off(item.power, item.rationale, on=True)
-            if not self.light_is_on(item):
-                # Some Lua codecs accept power only in a control of its own.
-                await self.async_set({**command, item.power: on})
-            elif not control:
-                control[item.power] = on
-        if not control:
-            return
-        if item.brightness in control and item.color_temp in control:
-            # Brightness and color temperature are exclusive controls as well.
-            color_temp = control.pop(item.color_temp)
-            await self.async_set({**command, item.color_temp: color_temp})
-        await self.async_set({**command, **control})
+        # A pending turn-off must land before the power state is checked.
+        async with self._set_lock:
+            if item.power is not None:
+                on = self._wire_on_off(item.power, item.rationale, on=True)
+                if not self.light_is_on(item):
+                    # Some Lua codecs accept power only in a control of its own.
+                    await self._async_set({**command, item.power: on})
+                elif not control:
+                    control[item.power] = on
+            if not control:
+                return
+            if item.brightness in control and item.color_temp in control:
+                # Brightness and color temperature are exclusive controls as well.
+                color_temp = control.pop(item.color_temp)
+                await self._async_set({**command, item.color_temp: color_temp})
+            await self._async_set({**command, **control})
 
     async def async_light_turn_off(self, item: LightField) -> None:
         """Turn a light off."""
