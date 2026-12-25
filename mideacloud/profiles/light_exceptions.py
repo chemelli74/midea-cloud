@@ -15,10 +15,9 @@ X13_EXCEPTIONS: dict[str, ProfileExceptions] = {
             "add": (
                 ClimateField(
                     key="thermostat",
-                    power="fan_power",
                     hvac_modes={
                         "off": {"fan_scene": "fanmanual"},
-                        "auto": {"fan_scene": "const_temperature"},
+                        "auto": {"fan_power": "on", "fan_scene": "const_temperature"},
                     },
                     target_temperature="const_temperature_value",
                     current_temperature="indoor_temperature",
