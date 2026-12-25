@@ -596,6 +596,9 @@ class MideaCloudDevice:
 
     def climate_hvac_mode(self, item: ClimateField) -> str:
         """Return a thermostat's operating mode."""
+        if item.preset_hvac_modes is not None:
+            preset = self.climate_preset_mode(item)
+            return item.preset_hvac_modes.get(preset or "", _MODE_AUTO)
         if (mode := self._remember_reported_hvac_mode(item)) is not None:
             return mode
         # A mode change can briefly report an unmatched status while powered on.
@@ -643,7 +646,14 @@ class MideaCloudDevice:
         """Return the single target temperature."""
         if self.climate_uses_temperature_range(item):
             return None
+        if item.preset_target_temperatures is not None:
+            key = self._climate_preset_target(item)
+            return None if key is None else as_float(self.get_value(key))
         return self._measurement(item.target_temperature)
+
+    def _climate_preset_target(self, item: ClimateField) -> str | None:
+        preset = self.climate_preset_mode(item)
+        return (item.preset_target_temperatures or {}).get(preset or "")
 
     def climate_target_temperature_low(self, item: ClimateField) -> float | None:
         """Return the lower end of the target range."""
@@ -685,13 +695,25 @@ class MideaCloudDevice:
         """Return the current preset."""
         return self._match_modes(item.preset_modes)
 
+    def climate_fan_modes(self, item: ClimateField) -> Mapping[str, Command] | None:
+        """Return the fan modes, which some thermostats set per preset."""
+        if item.preset_fan_modes is None:
+            return item.fan_modes
+        return item.preset_fan_modes.get(self.climate_preset_mode(item) or "")
+
+    def climate_swing_modes(self, item: ClimateField) -> Mapping[str, Command] | None:
+        """Return the swing modes, which some thermostats set per preset."""
+        if item.preset_swing_modes is None:
+            return item.swing_modes
+        return item.preset_swing_modes.get(self.climate_preset_mode(item) or "")
+
     def climate_fan_mode(self, item: ClimateField) -> str | None:
         """Return the current fan mode."""
-        return self._match_modes(item.fan_modes)
+        return self._match_modes(self.climate_fan_modes(item))
 
     def climate_swing_mode(self, item: ClimateField) -> str | None:
         """Return the current swing mode."""
-        return self._match_modes(item.swing_modes)
+        return self._match_modes(self.climate_swing_modes(item))
 
     def climate_aux_heat(self, item: ClimateField) -> bool | None:
         """Return whether auxiliary heating is on."""
@@ -805,8 +827,8 @@ class MideaCloudDevice:
             await self._async_set_climate_on_off(item, item.aux_heat, on=on)
 
     async def async_set_climate_hvac_mode(self, item: ClimateField, mode: str) -> None:
-        """Set a thermostat's operating mode."""
-        if status := item.hvac_modes[mode]:
+        """Set a thermostat's operating mode; modes it only reports are ignored."""
+        if status := item.hvac_modes.get(mode):
             await self.async_set(status)
             self._remember_hvac_mode(item, mode)
 
@@ -817,6 +839,11 @@ class MideaCloudDevice:
         hvac_mode: str | None = None,
     ) -> None:
         """Set the target temperature, and optionally the operating mode."""
+        if item.preset_target_temperatures is not None:
+            # The current preset picks the target; it sets the mode too.
+            if (key := self._climate_preset_target(item)) is not None:
+                await self.async_set({key: int(temperature)})
+            return
         control: dict[str, Any] = dict(
             item.hvac_modes[hvac_mode] if hvac_mode is not None else {},
         )
@@ -874,9 +901,10 @@ class MideaCloudDevice:
 
     async def async_set_climate_fan_mode(self, item: ClimateField, mode: str) -> None:
         """Set the fan mode, unless the current operating mode locks it."""
-        if item.fan_modes is None or self.climate_fan_mode_locked(item):
+        modes = self.climate_fan_modes(item)
+        if modes is None or mode not in modes or self.climate_fan_mode_locked(item):
             return
-        await self.async_set(item.fan_modes[mode])
+        await self.async_set(modes[mode])
 
     async def async_set_climate_preset_mode(
         self,
@@ -891,8 +919,9 @@ class MideaCloudDevice:
 
     async def async_set_climate_swing_mode(self, item: ClimateField, mode: str) -> None:
         """Set the swing mode."""
-        if item.swing_modes is not None:
-            await self.async_set(item.swing_modes[mode])
+        modes = self.climate_swing_modes(item)
+        if modes is not None and mode in modes:
+            await self.async_set(modes[mode])
 
     def fan_is_on(self, item: FanField) -> bool | None:
         """Return whether a fan is on."""
@@ -1052,7 +1081,7 @@ class MideaCloudDevice:
         """Return whether a light is on."""
         if item.power is None:
             return None
-        return self._is_on(item.power, None)
+        return self._is_on(item.power, item.rationale)
 
     def light_brightness(self, item: LightField) -> int | None:
         """Return a light's brightness, 1-255."""
@@ -1107,7 +1136,7 @@ class MideaCloudDevice:
         control = self._light_control(item, brightness, color_temp_kelvin, effect)
         command = item.command or {}
         if item.power is not None:
-            on = self._wire_on_off(item.power, None, on=True)
+            on = self._wire_on_off(item.power, item.rationale, on=True)
             if not self.light_is_on(item):
                 # Some Lua codecs accept power only in a control of its own.
                 await self.async_set({**command, item.power: on})
@@ -1124,7 +1153,7 @@ class MideaCloudDevice:
     async def async_light_turn_off(self, item: LightField) -> None:
         """Turn a light off."""
         if item.power is not None:
-            off = self._wire_on_off(item.power, None, on=False)
+            off = self._wire_on_off(item.power, item.rationale, on=False)
             await self.async_set({**(item.command or {}), item.power: off})
 
     def _cover_motion_is(self, item: CoverField, expected: object) -> bool:

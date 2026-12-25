@@ -164,6 +164,10 @@ class ClimateField(Field):
     action_compressor: str | None = None
     action_fan: str | None = None
     action_direction: str | None = None
+    preset_target_temperatures: Mapping[str, str] | None = None
+    preset_fan_modes: Mapping[str, Mapping[str, Command]] | None = None
+    preset_swing_modes: Mapping[str, Mapping[str, Command]] | None = None
+    preset_hvac_modes: Mapping[str, str] | None = None
 
     @property
     def written_attributes(self) -> set[str]:
@@ -184,11 +188,14 @@ class ClimateField(Field):
             keys.add(self.target_temperature)
         elif self.target_temperature is not None:
             keys.update(self.target_temperature)
+        keys.update((self.preset_target_temperatures or {}).values())
         for modes in (
             self.hvac_modes,
             self.preset_modes,
             self.swing_modes,
             self.fan_modes,
+            *(self.preset_fan_modes or {}).values(),
+            *(self.preset_swing_modes or {}).values(),
         ):
             for command in (modes or {}).values():
                 keys.update(command)
@@ -255,6 +262,7 @@ class LightField(Field):
     """A light; brightness and color temperature are scaled from device ranges."""
 
     power: str | None = None
+    rationale: tuple[Any, Any] | None = None
     brightness: str | None = None
     brightness_range: tuple[int, int] = (0, 255)
     color_temp: str | None = None

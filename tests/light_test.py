@@ -24,6 +24,7 @@ LIGHT = LightField(
 )
 LAMP = LightField(key="lamp", power="power", brightness="level", command={"type": 1})
 BARE = LightField(key="bare")
+NIGHT = LightField(key="night", power="light_mode", rationale=("close_all", "night"))
 FLAT = LightField(
     key="flat",
     brightness="level",
@@ -31,7 +32,7 @@ FLAT = LightField(
     color_temp="temperature",
     color_temp_range=(5, 5),
 )
-PROFILE = DeviceProfile(lights=(LIGHT, LAMP))
+PROFILE = DeviceProfile(lights=(LIGHT, LAMP, NIGHT))
 
 
 @pytest.mark.parametrize(
@@ -70,6 +71,15 @@ PROFILE = DeviceProfile(lights=(LIGHT, LAMP))
             id="invalid",
         ),
         pytest.param(BARE, {"power": "on"}, None, None, None, None, id="bare"),
+        pytest.param(
+            NIGHT,
+            {"light_mode": "night"},
+            True,
+            None,
+            None,
+            None,
+            id="rationale",
+        ),
         pytest.param(
             FLAT,
             {"level": 5, "temperature": 5},
@@ -182,6 +192,22 @@ async def test_light_state(
             {},
             [{"type": 1, "power": "off"}],
             id="command_turn_off",
+        ),
+        pytest.param(
+            NIGHT,
+            {"light_mode": "close_all"},
+            "async_light_turn_on",
+            {},
+            [{"light_mode": "night"}],
+            id="rationale_turn_on",
+        ),
+        pytest.param(
+            NIGHT,
+            {"light_mode": "night"},
+            "async_light_turn_off",
+            {},
+            [{"light_mode": "close_all"}],
+            id="rationale_turn_off",
         ),
     ],
 )

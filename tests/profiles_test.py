@@ -243,8 +243,15 @@ def test_profile_names_are_slugs(profile: DeviceProfile) -> None:
     names = [name for item in profile.selects for name in item.options]
     for climate in profile.climates:
         assert set(climate.hvac_modes or {}) <= HVAC_MODES
-        for modes in (climate.preset_modes, climate.fan_modes, climate.swing_modes):
+        for modes in (
+            climate.preset_modes,
+            climate.fan_modes,
+            climate.swing_modes,
+            *(climate.preset_fan_modes or {}).values(),
+            *(climate.preset_swing_modes or {}).values(),
+        ):
             names.extend(modes or {})
+        assert set((climate.preset_hvac_modes or {}).values()) <= HVAC_MODES
     for fan in profile.fans:
         names.extend(fan.preset_modes or {})
     for light in profile.lights:

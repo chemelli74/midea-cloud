@@ -15,6 +15,7 @@ from .b3 import B3_PROFILE
 from .b6 import B6_PROFILE
 from .b7 import B7_PROFILE
 from .b8 import B8_PROFILE
+from .bath_heater_exceptions import X26_EXCEPTIONS
 from .bc import BC_PROFILE
 from .bf import BF_PROFILE
 from .blender_exceptions import F1_EXCEPTIONS
@@ -115,6 +116,7 @@ from .x13 import X13_PROFILE
 from .x15 import X15_PROFILE
 from .x17 import X17_PROFILE
 from .x24 import X24_PROFILE
+from .x26 import X26_PROFILE
 from .x44 import X44_PROFILE
 
 PROFILES: Mapping[int, tuple[DeviceProfile, Mapping[str, ProfileExceptions]]] = {
@@ -122,6 +124,7 @@ PROFILES: Mapping[int, tuple[DeviceProfile, Mapping[str, ProfileExceptions]]] = 
     0x15: (X15_PROFILE, X15_EXCEPTIONS),
     0x17: (X17_PROFILE, X17_EXCEPTIONS),
     0x24: (X24_PROFILE, X24_EXCEPTIONS),
+    0x26: (X26_PROFILE, X26_EXCEPTIONS),
     0x3D: (X3D_PROFILE, X3D_EXCEPTIONS),
     0x44: (X44_PROFILE, X44_EXCEPTIONS),
     0x5D: (X5D_PROFILE, X5D_EXCEPTIONS),
