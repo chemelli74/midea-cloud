@@ -29,6 +29,7 @@ from mideacloud.profiles.model import (
     SelectField,
     SensorField,
     SwitchField,
+    VacuumField,
     WaterHeaterField,
     speed_commands,
 )
@@ -157,6 +158,35 @@ class HumidifierAction(StrEnum):
     IDLE = "idle"
 
 
+class VacuumActivity(StrEnum):
+    """What a robot vacuum is currently doing."""
+
+    CLEANING = "cleaning"
+    DOCKED = "docked"
+    ERROR = "error"
+    IDLE = "idle"
+    PAUSED = "paused"
+    RETURNING = "returning"
+
+
+# Work statuses of the B8 Lua codecs with a clear activity.
+_VACUUM_ACTIVITIES = {
+    "work": VacuumActivity.CLEANING,
+    "auto_clean": VacuumActivity.CLEANING,
+    "charging_on_dock": VacuumActivity.DOCKED,
+    "charging_with_wire": VacuumActivity.DOCKED,
+    "charge_finish": VacuumActivity.DOCKED,
+    "on_base": VacuumActivity.DOCKED,
+    "sleep_in_station": VacuumActivity.DOCKED,
+    "stop": VacuumActivity.IDLE,
+    "sleep": VacuumActivity.IDLE,
+    "pause": VacuumActivity.PAUSED,
+    "clean_pause": VacuumActivity.PAUSED,
+    "charge_pause": VacuumActivity.PAUSED,
+    "charge": VacuumActivity.RETURNING,
+    "charging": VacuumActivity.RETURNING,
+    "error": VacuumActivity.ERROR,
+}
 _DEHUMIDIFIER = "dehumidifier"
 _MODE_ACTIONS = {
     _MODE_OFF: ClimateAction.OFF,
@@ -1277,6 +1307,51 @@ class MideaCloudDevice:
         """Set a water heater's operation."""
         if item.operations is not None:
             await self.async_set(item.operations[operation])
+
+    def vacuum_status(self, item: VacuumField) -> str | None:
+        """Return the work status a vacuum reports."""
+        if item.control is None:
+            return None
+        value = self.get_value(item.control)
+        return None if value is None else str(value)
+
+    def vacuum_activity(self, item: VacuumField) -> VacuumActivity | None:
+        """Return what a vacuum is currently doing, if its status tells."""
+        return _VACUUM_ACTIVITIES.get(self.vacuum_status(item) or "")
+
+    def vacuum_fan_speed(self, item: VacuumField) -> str | None:
+        """Return a vacuum's current fan speed."""
+        return self._match_modes(item.fan_speeds)
+
+    async def _async_vacuum_action(self, item: VacuumField, value: object) -> None:
+        if item.control is not None:
+            await self.async_set({item.control: value})
+
+    async def async_vacuum_start(self, item: VacuumField) -> None:
+        """Start or resume cleaning."""
+        await self._async_vacuum_action(item, item.start_value)
+
+    async def async_vacuum_stop(self, item: VacuumField) -> None:
+        """Stop cleaning."""
+        await self._async_vacuum_action(item, item.stop_value)
+
+    async def async_vacuum_pause(self, item: VacuumField) -> None:
+        """Pause cleaning."""
+        await self._async_vacuum_action(item, item.pause_value)
+
+    async def async_vacuum_return_to_base(self, item: VacuumField) -> None:
+        """Send a vacuum back to its base."""
+        await self._async_vacuum_action(item, item.return_value)
+
+    async def async_set_vacuum_fan_speed(self, item: VacuumField, speed: str) -> None:
+        """Set a vacuum's fan speed."""
+        if item.fan_speeds is None:
+            return
+        control = {**(item.fan_speed_command or {}), **item.fan_speeds[speed]}
+        current = self._current_values(item.fan_speed_include_current)
+        for key, value in current.items():
+            control.setdefault(key, value)
+        await self.async_set(control)
 
     def number_value(self, item: NumberField) -> float | None:
         """Return a number's value."""

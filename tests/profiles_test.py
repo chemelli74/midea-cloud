@@ -43,6 +43,7 @@ FIELD_KINDS = (
     "covers",
     "humidifiers",
     "water_heaters",
+    "vacuums",
 )
 HVAC_MODES = {"off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"}
 SLUG = re.compile(r"[a-z0-9_]+")
@@ -252,6 +253,8 @@ def test_profile_names_are_slugs(profile: DeviceProfile) -> None:
         names.extend(humidifier.modes or {})
     for water_heater in profile.water_heaters:
         names.extend(water_heater.operations or {})
+    for vacuum in profile.vacuums:
+        names.extend(vacuum.fan_speeds or {})
 
     assert [name for name in names if not SLUG.fullmatch(name)] == []
 

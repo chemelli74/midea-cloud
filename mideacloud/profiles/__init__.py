@@ -14,6 +14,7 @@ from .b2 import B2_PROFILE
 from .b3 import B3_PROFILE
 from .b6 import B6_PROFILE
 from .b7 import B7_PROFILE
+from .b8 import B8_PROFILE
 from .bc import BC_PROFILE
 from .bf import BF_PROFILE
 from .blender_exceptions import F1_EXCEPTIONS
@@ -88,6 +89,7 @@ from .model import (
     SensorField,
     SpeedRange,
     SwitchField,
+    VacuumField,
     WaterHeaterField,
     apply_exceptions,
     select_profile,
@@ -96,6 +98,7 @@ from .pressure_cooker_exceptions import X24_EXCEPTIONS
 from .range_hood_exceptions import B6_EXCEPTIONS
 from .refrigerator_exceptions import CA_EXCEPTIONS
 from .rice_cooker_exceptions import EA_EXCEPTIONS
+from .robot_vacuum_exceptions import B8_EXCEPTIONS
 from .steam_oven_exceptions import X9B_EXCEPTIONS
 from .thermo_pot_exceptions import X3D_EXCEPTIONS
 from .thermostat_exceptions import X44_EXCEPTIONS
@@ -131,6 +134,7 @@ PROFILES: Mapping[int, tuple[DeviceProfile, Mapping[str, ProfileExceptions]]] = 
     0xB3: (B3_PROFILE, B3_EXCEPTIONS),
     0xB6: (B6_PROFILE, B6_EXCEPTIONS),
     0xB7: (B7_PROFILE, B7_EXCEPTIONS),
+    0xB8: (B8_PROFILE, B8_EXCEPTIONS),
     0xBC: (BC_PROFILE, BC_EXCEPTIONS),
     0xBF: (BF_PROFILE, BF_EXCEPTIONS),
     0xC1: (C1_PROFILE, C1_EXCEPTIONS),
@@ -190,6 +194,7 @@ __all__ = [
     "SensorField",
     "SpeedRange",
     "SwitchField",
+    "VacuumField",
     "WaterHeaterField",
     "apply_exceptions",
     "get_profile",

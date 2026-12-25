@@ -4,7 +4,7 @@ from mideacloud.cloud import MideaCloud
 from mideacloud.models import MideaCloudAppliance
 from mideacloud.profiles import get_profile
 
-from .base import ClimateAction, HumidifierAction, MideaCloudDevice
+from .base import ClimateAction, HumidifierAction, MideaCloudDevice, VacuumActivity
 
 
 def get_cloud_device(
@@ -21,5 +21,6 @@ __all__ = [
     "ClimateAction",
     "HumidifierAction",
     "MideaCloudDevice",
+    "VacuumActivity",
     "get_cloud_device",
 ]

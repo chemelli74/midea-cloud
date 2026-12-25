@@ -332,6 +332,31 @@ class WaterHeaterField(Field):
 
 
 @dataclass(frozen=True, kw_only=True)
+class VacuumField(Field):
+    """A robot vacuum driven by writing action values to its control key."""
+
+    control: str | None = None
+    start_value: Any = "work"
+    stop_value: Any = "stop"
+    pause_value: Any = "pause"
+    return_value: Any = "charge"
+    fan_speeds: Mapping[str, Command] | None = None
+    fan_speed_command: Command | None = None
+    fan_speed_include_current: tuple[str, ...] = ()
+
+    @property
+    def written_attributes(self) -> set[str]:
+        """Return the attributes the vacuum writes."""
+        keys = {self.control} if self.control is not None else set()
+        for command in (
+            *(self.fan_speeds or {}).values(),
+            self.fan_speed_command or {},
+        ):
+            keys.update(command)
+        return keys
+
+
+@dataclass(frozen=True, kw_only=True)
 class DeviceProfile:
     """Everything the engine needs to read and control one appliance model."""
 
@@ -354,6 +379,7 @@ class DeviceProfile:
     covers: tuple[CoverField, ...] = ()
     humidifiers: tuple[HumidifierField, ...] = ()
     water_heaters: tuple[WaterHeaterField, ...] = ()
+    vacuums: tuple[VacuumField, ...] = ()
 
     @property
     def default_values(self) -> dict[str, Any]:
@@ -387,6 +413,7 @@ class DeviceProfile:
             *self.covers,
             *self.humidifiers,
             *self.water_heaters,
+            *self.vacuums,
         )
         for item in fields:
             keys.update((item.key, item.status_key))
@@ -404,7 +431,12 @@ class DeviceProfile:
         for switch in self.switches:
             keys.update((*switch.also_set, *switch.merge_attributes))
         composites: tuple[
-            ClimateField | FanField | LightField | HumidifierField | WaterHeaterField,
+            ClimateField
+            | FanField
+            | LightField
+            | HumidifierField
+            | WaterHeaterField
+            | VacuumField,
             ...,
         ] = (
             *self.climates,
@@ -412,6 +444,7 @@ class DeviceProfile:
             *self.lights,
             *self.humidifiers,
             *self.water_heaters,
+            *self.vacuums,
         )
         for composite in composites:
             keys.update(composite.written_attributes)
@@ -448,6 +481,7 @@ class ProfileExceptions(TypedDict, total=False):
     covers: FieldChanges[CoverField]
     humidifiers: FieldChanges[HumidifierField]
     water_heaters: FieldChanges[WaterHeaterField]
+    vacuums: FieldChanges[VacuumField]
 
 
 _FIELD_KINDS = (
@@ -464,6 +498,7 @@ _FIELD_KINDS = (
     "covers",
     "humidifiers",
     "water_heaters",
+    "vacuums",
 )
 _PROFILE_SETTINGS = (
     "rationale",
