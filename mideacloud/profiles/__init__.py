@@ -26,6 +26,7 @@ from .ca import CA_PROFILE
 from .cc import CC_PROFILE
 from .cd import CD_PROFILE
 from .ce import CE_PROFILE
+from .central_ac_exceptions import X21_EXCEPTIONS
 from .central_heating_exceptions import CF_EXCEPTIONS
 from .cf import CF_PROFILE
 from .clothes_dryer_exceptions import DC_EXCEPTIONS
@@ -115,6 +116,7 @@ from .x9c import X9C_PROFILE
 from .x13 import X13_PROFILE
 from .x15 import X15_PROFILE
 from .x17 import X17_PROFILE
+from .x21 import X21_PROFILE
 from .x24 import X24_PROFILE
 from .x26 import X26_PROFILE
 from .x44 import X44_PROFILE
@@ -123,6 +125,7 @@ PROFILES: Mapping[int, tuple[DeviceProfile, Mapping[str, ProfileExceptions]]] = 
     0x13: (X13_PROFILE, X13_EXCEPTIONS),
     0x15: (X15_PROFILE, X15_EXCEPTIONS),
     0x17: (X17_PROFILE, X17_EXCEPTIONS),
+    0x21: (X21_PROFILE, X21_EXCEPTIONS),
     0x24: (X24_PROFILE, X24_EXCEPTIONS),
     0x26: (X26_PROFILE, X26_EXCEPTIONS),
     0x3D: (X3D_PROFILE, X3D_EXCEPTIONS),

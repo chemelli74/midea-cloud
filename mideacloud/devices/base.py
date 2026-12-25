@@ -312,13 +312,12 @@ class MideaCloudDevice:
         requested = {key: local[key] for key in centralized.keys() & local.keys()}
         wire = self._to_wire(centralized | requested | changes if changes else {})
         if wire:
-            await self._cloud.send_device_control(
-                self.appliance,
-                wire,
-                self._attributes,
-            )
+            await self._async_send(wire)
         _deep_update(self._attributes, wire)
         self._attributes.update(local)
+
+    async def _async_send(self, wire: dict[str, Any]) -> None:
+        await self._cloud.send_device_control(self.appliance, wire, self._attributes)
 
     def _accepts(self, key: str) -> bool:
         if not self._reported_fields or key in self._reported_fields:
