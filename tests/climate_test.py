@@ -1,3 +1,6 @@
+# Copyright 2021 George Zhao and contributors
+# SPDX-License-Identifier: MIT
+
 """Midea cloud thermostat engine tests."""
 
 from dataclasses import replace

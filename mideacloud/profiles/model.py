@@ -1,3 +1,6 @@
+# Copyright 2021 George Zhao and contributors
+# SPDX-License-Identifier: MIT
+
 """Declarative description of what a cloud appliance reports and accepts."""
 
 from collections.abc import Callable, Mapping
